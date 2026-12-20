@@ -1,78 +1,66 @@
 package ru.yandex.practicum.filmorate.controller;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
-import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.User;
+import ru.yandex.practicum.filmorate.service.UserService;
 
-import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
-@Slf4j
 @RestController
 @RequestMapping("/users")
 public class UserController {
-    private final Map<Integer, User> users = new LinkedHashMap<>();
-    private int nextId = 1;
+    private final UserService service;
+
+    @Autowired
+    public UserController(UserService service) {
+        this.service = service;
+    }
 
     @GetMapping
-    public synchronized List<User> findAll() {
-        return List.copyOf(users.values());
+    public List<User> findAll() {
+        return service.findAll();
+    }
+
+    @GetMapping("/{id}")
+    public User findById(@PathVariable int id) {
+        return service.findById(id);
     }
 
     @PostMapping
-    public synchronized User create(@RequestBody User user) {
-        validate(user);
-        fillDisplayName(user);
-        user.setId(nextId++);
-        users.put(user.getId(), user);
-        log.info("Created user {}", user.getId());
-        return user;
+    public User create(@RequestBody User user) {
+        return service.create(user);
     }
 
     @PutMapping
-    public synchronized User update(@RequestBody User user) {
-        validate(user);
-        if (!users.containsKey(user.getId())) {
-            log.warn("User {} not found for update", user.getId());
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
-        }
-        fillDisplayName(user);
-        users.put(user.getId(), user);
-        log.info("Updated user {}", user.getId());
-        return user;
+    public User update(@RequestBody User user) {
+        return service.update(user);
     }
 
-    private void validate(User user) {
-        if (user.getEmail() == null || user.getEmail().isBlank() || !user.getEmail().contains("@")) {
-            throw invalid("Email must contain @");
-        }
-        if (user.getLogin() == null || user.getLogin().isBlank()
-                || user.getLogin().codePoints().anyMatch(Character::isWhitespace)) {
-            throw invalid("Login must not be blank or contain whitespace");
-        }
-        if (user.getBirthday() == null || user.getBirthday().isAfter(LocalDate.now())) {
-            throw invalid("Birthday must be present and must not be in the future");
-        }
+    @PutMapping("/{id}/friends/{friendId}")
+    public void addFriend(@PathVariable int id, @PathVariable int friendId) {
+        service.addFriend(id, friendId);
     }
 
-    private void fillDisplayName(User user) {
-        if (user.getName() == null || user.getName().isBlank()) {
-            user.setName(user.getLogin());
-        }
+    @DeleteMapping("/{id}/friends/{friendId}")
+    public void removeFriend(@PathVariable int id, @PathVariable int friendId) {
+        service.removeFriend(id, friendId);
     }
 
-    private ValidationException invalid(String message) {
-        log.warn("User validation failed: {}", message);
-        return new ValidationException(message);
+    @GetMapping("/{id}/friends")
+    public List<User> findFriends(@PathVariable int id) {
+        return service.findFriends(id);
+    }
+
+    @GetMapping("/{id}/friends/common/{otherId}")
+    public List<User> findCommonFriends(@PathVariable int id, @PathVariable int otherId) {
+        return service.findCommonFriends(id, otherId);
     }
 }
